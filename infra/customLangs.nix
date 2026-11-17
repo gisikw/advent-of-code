@@ -56,6 +56,13 @@ in
     ];
   };
 
+  # nixpkgs hvm fails its snapshot tests in the sandbox; bend needs it on PATH
+  bend = {
+    extraPkgs = [
+      (pkgs.hvm.overrideAttrs { doCheck = false; })
+    ];
+  };
+
   borgo = {
     extraPkgs = [
       (pkgs.rustPlatform.buildRustPackage rec {
