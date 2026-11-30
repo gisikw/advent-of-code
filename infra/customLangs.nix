@@ -278,6 +278,18 @@ in
     };
   } else {};
 
+  # TI-83 Plus BASIC: our own interpreter (infra/tibasic), with the calculator's limits enforced
+  tibasic = {
+    extraPkgs = [
+      (pkgs.buildGoModule {
+        pname = "tibasic";
+        version = "0.1.0";
+        src = ./tibasic;
+        vendorHash = null;
+      })
+    ];
+  };
+
   yasl = {
     extraPkgs = [
       (pkgs.stdenv.mkDerivation {
