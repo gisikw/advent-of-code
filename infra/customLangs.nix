@@ -56,6 +56,41 @@ in
     ];
   };
 
+  # nixpkgs hvm fails its snapshot tests in the sandbox; bend needs it on PATH
+  bend = {
+    extraPkgs = [
+      (pkgs.hvm.overrideAttrs { doCheck = false; })
+    ];
+  };
+
+  # cfunge isn't in nixpkgs (haskellPackages.Befunge93 is marked broken); run with -s 93
+  befunge = {
+    extraPkgs = [
+      (pkgs.stdenv.mkDerivation {
+        pname = "cfunge";
+        version = "1.001";
+
+        src = pkgs.fetchFromGitHub {
+          owner = "VorpalBlade";
+          repo = "cfunge";
+          rev = "1afba8d37740a7e3dc9cdfd9b959430a635ccf38";
+          hash = "sha256-8PCBdz18twv88skpI09G8TEYkqM2oYGNMCQ3evRWsqQ=";
+        };
+
+        nativeBuildInputs = [ pkgs.cmake ];
+        buildInputs = [ pkgs.ncurses ];
+        # gcc 14 makes implicit declarations errors; genx.c calls glibc's strlcpy without the header feature macro
+        env.NIX_CFLAGS_COMPILE = "-Wno-error=implicit-function-declaration";
+
+        installPhase = ''
+          runHook preInstall
+          install -Dm755 cfunge $out/bin/cfunge
+          runHook postInstall
+        '';
+      })
+    ];
+  };
+
   borgo = {
     extraPkgs = [
       (pkgs.rustPlatform.buildRustPackage rec {
