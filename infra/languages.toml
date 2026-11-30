@@ -54,6 +54,10 @@ run = '''
 bend run-c solution.bend "\"$input_file\"" $part | sed "/^Result: /d"
 '''
 
+[befunge]
+customized = true
+run = "(echo $part; cat $input_file) | cfunge -s 93 solution.bf"
+
 [borgo]
 customized = true
 packages = ["go"]
