@@ -170,6 +170,9 @@ impl RunContext {
         let script_output = tempfile::NamedTempFile::new()
             .map_err(|e| format!("Failed to create temp file: {}", e))?;
         let script_output_path = script_output.path().to_path_buf();
+        // Holds the inner command on Linux; kept alive until the run finishes.
+        let inner_script = tempfile::NamedTempFile::new()
+            .map_err(|e| format!("Failed to create temp file: {}", e))?;
 
         // Build command that uses script to capture output while streaming
         // The inner command runs the solution; script captures everything
@@ -195,12 +198,17 @@ part={}
                 shell_escape::escape(inner_command.into()),
             )
         } else {
-            format!(
-                "script -q -e -c 'nix develop {}#{} --command sh -c {}' {}",
-                infra_path.display(),
+            // util-linux script takes the command as a single -c string, which
+            // it hands to $SHELL. Nesting an escaped `sh -c` inside that string
+            // breaks any run command with its own quotes or pipes, so write the
+            // inner command to a file and escape each piece exactly once.
+            std::fs::write(inner_script.path(), &inner_command)
+                .map_err(|e| format!("Failed to write inner script: {}", e))?;
+            linux_script_command(
+                &infra_path.display().to_string(),
                 &self.settings.language,
-                shell_escape::escape(inner_command.into()),
-                script_output_path.display()
+                &inner_script.path().display().to_string(),
+                &script_output_path.display().to_string(),
             )
         };
 
@@ -477,5 +485,60 @@ part={}
             Some(self.settings.part),
             self.result.as_ref().unwrap().to_string(),
         );
+    }
+}
+
+/// The Linux (util-linux) `script` invocation for a native run. `script -c`
+/// takes one command string, so the inner run command lives in a file and
+/// every interpolated piece is shell-escaped exactly once.
+fn linux_script_command(infra: &str, language: &str, inner_script: &str, output: &str) -> String {
+    let esc = |s: &str| shell_escape::escape(s.to_string().into()).into_owned();
+    let inner = format!(
+        "nix develop {} --command sh {}",
+        esc(&format!("{}#{}", infra, language)),
+        esc(inner_script),
+    );
+    format!("script -q -e -c {} {}", esc(&inner), esc(output))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::linux_script_command;
+    use std::process::Command;
+
+    #[test]
+    fn linux_script_command_survives_pipes_and_quotes() {
+        // A pipe-style run command like befunge/intercal/tibasic, with quotes.
+        let dir = tempfile::tempdir().unwrap();
+        let inner = dir.path().join("inner.sh");
+        std::fs::write(
+            &inner,
+            "set -eu\ninput_file=/dev/null\npart=2\n(echo \"$part\"; printf 'a b\\nc\\n') | wc -l | sed 's/ //g'\n",
+        )
+        .unwrap();
+        let cmd = linux_script_command(
+            "/some/infra path",
+            "befunge",
+            &inner.display().to_string(),
+            "/tmp/out",
+        );
+        // Swap the nix layer for a stub that just runs what follows --command,
+        // proving the outer string parses back into the intended argv.
+        let stub = cmd
+            .replacen("script -q -e -c ", "", 1)
+            .rsplit_once(' ')
+            .unwrap()
+            .0
+            .to_string();
+        let out = Command::new("sh")
+            .arg("-c")
+            .arg(format!(
+                "nix() {{ shift 2; [ \"$1\" = --command ] && shift; \"$@\"; }}; eval {}",
+                stub
+            ))
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "stderr: {}", String::from_utf8_lossy(&out.stderr));
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "3");
     }
 }
