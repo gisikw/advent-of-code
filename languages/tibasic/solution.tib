@@ -1,0 +1,16 @@
+:Input P
+:Input N
+:0→C
+:For(I,1,N)
+:Input Str1
+:C+1→C
+:End
+:""→Str2
+:C→X
+:Repeat X=0
+:sub("0123456789",X-10iPart(X/10)+1,1)+Str2→Str2
+:iPart(X/10)→X
+:End
+:If C=0
+:"0→Str2
+:Disp "Received "+Str2+" lines of input for part "+sub("0123456789",P+1,1)

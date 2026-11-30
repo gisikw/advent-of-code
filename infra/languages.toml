@@ -478,6 +478,10 @@ swiftc solution.swift
 packages = ["tcl"]
 run = "tclsh solution.tcl $input_file $part"
 
+[tibasic]
+customized = true
+run = "(echo $part; grep -c ^ $input_file; cat $input_file) | tibasic solution.tib"
+
 [txr]
 packages = ["txr"]
 run = "txr solution.tl $input_file $part"
