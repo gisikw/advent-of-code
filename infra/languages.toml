@@ -286,6 +286,10 @@ run = "(echo $input_file; echo $part) | lci solution.lol"
 packages = ["lua"]
 run = "lua solution.lua $input_file $part"
 
+[make]
+packages = ["gnumake"]
+run = "make -s --no-print-directory -f solution.mk INPUT=$input_file PART=$part"
+
 [mercury]
 packages = ["mercury"]
 run = '''
