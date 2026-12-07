@@ -530,6 +530,10 @@ rm "$tmp"
 customized = true
 run = "wren_cli solution.wren $input_file $part"
 
+[xslt]
+packages = ["saxon-he"]
+run = 'saxon-he -it -xsl:solution.xsl input="$(realpath "$input_file")" part=$part'
+
 [yasl]
 customized = true
 run = "yasl solution.yasl $input_file $part"
