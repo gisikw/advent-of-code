@@ -401,7 +401,7 @@ run = "red solution.red $input_file $part"
 
 [rexx]
 packages = ["regina"]
-run = "regina solution.rexx $input_file $part"
+run = "rexx solution.rexx $input_file $part"
 
 [roc]
 customized = true
